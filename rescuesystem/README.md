@@ -1,9 +1,10 @@
 # TotalOS rescue system
 
 A minimal, RAM-backed NixOS live ISO for preparing bare-metal servers with
-[TotalOS](../README.md). It is based on NixOS 26.11 (codename Zokor). It provides
-root SSH access and the tools TotalOS needs to inspect hardware and write a Talos
-Linux image. Booting the ISO does not itself run TotalOS or install Talos.
+[TotalOS](../README.md). The NixOS release is the nixpkgs channel in
+`flake.nix`; `flake.lock` pins the exact revision. It provides root SSH access
+and the tools TotalOS needs to inspect hardware and write a Talos Linux image.
+Booting the ISO does not itself run TotalOS or install Talos.
 
 ## Build
 
