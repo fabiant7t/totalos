@@ -5,6 +5,18 @@
   modulesPath,
   ...
 }:
+let
+  rootPasswordLine =
+    if config.rescueSystem.rootPassword == null then
+      "The password for user `root` is `totalos`. SSH login is permitted.\n"
+    else
+      "The password for user `root` was set at build time (rescueSystem.rootPassword). SSH login is permitted.\n";
+  banner =
+    builtins.readFile ./banner.txt
+    + rootPasswordLine
+    + "Quickly use `totalos` to install Talos on this machine and NEVER\n"
+    + "leave the server running this system unattended.\n";
+in
 {
   imports = [ (modulesPath + "/profiles/minimal.nix") ];
 
@@ -22,8 +34,8 @@
     networking.hostName = "rescuesystem";
     i18n.defaultLocale = "en_US.UTF-8";
     console.font = "${pkgs.terminus_font}/share/consolefonts/ter-v16n.psf.gz";
-    services.getty.greetingLine = builtins.readFile ./banner.txt;
-    environment.etc.issue.source = ./banner.txt;
+    services.getty.greetingLine = banner;
+    environment.etc.issue.text = banner;
 
     environment.systemPackages = with pkgs; [
       bash
