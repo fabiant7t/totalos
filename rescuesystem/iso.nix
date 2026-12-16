@@ -22,6 +22,9 @@
   };
 
   config = {
+    system.nixos.distroName = "TotalOS Rescue based on NixOS";
+    system.nixos.label = config.system.nixos.version;
+
     boot.kernelParams = [ "copytoram" ];
     # The ISO builder derives its actual filename from baseName, not fileName.
     image.baseName = lib.mkForce "rescuesystem";
