@@ -22,6 +22,7 @@
   };
 
   config = {
+    boot.kernelParams = [ "copytoram" ];
     # The ISO builder derives its actual filename from baseName, not fileName.
     image.baseName = lib.mkForce "rescuesystem";
     isoImage = {
