@@ -31,7 +31,9 @@ make clean     # Remove dist/rescuesystem.iso (not the Nix store build outputs)
 ## Boot and connect
 
 Boot `dist/rescuesystem.iso` using a server's virtual media feature, or write it to
-a USB drive. The image supports legacy BIOS and UEFI boot on x86-64 machines.
+a USB drive. The image is copied into RAM at boot, so the USB stick or virtual
+media can be removed once the system is up. The image supports legacy BIOS and
+UEFI boot on x86-64 machines.
 
 Wired interfaces matching `en*` or `eth*` request an IPv4 address through DHCP.
 A DHCP server is therefore needed for the default network setup. At the local
@@ -81,6 +83,8 @@ to the selected disk. Verify the target server before running it.
 - The root tmpfs has a default size ceiling of **75% of RAM**. This is a limit,
   not a reservation. Allow enough memory for image downloads and the running
   system; the ceiling does not guarantee that this much memory is available.
+  The whole ISO image (the compressed squashfs) is also copied into RAM, on top
+  of the tmpfs ceiling, so the server needs memory beyond that.
 
 ## Configuration
 
@@ -88,7 +92,7 @@ to the selected disk. Verify the target server before running it.
 | --- | --- |
 | `flake.nix` | Defines the x86-64 NixOS configuration and ISO package. |
 | `flake.lock` | Pins the nixpkgs revision used for builds. |
-| `iso.nix` | Configures boot support, compression, and the RAM-backed root. |
+| `iso.nix` | Configures boot, compression, the RAM-backed root, and copying to RAM. |
 | `live-system.nix` | Configures packages, networking, console, and SSH access. |
 | `banner.txt` | Supplies the console login banner. |
 | `Makefile` | Builds, copies, checksums, updates, and removes the ISO. |
