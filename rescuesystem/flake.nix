@@ -13,7 +13,10 @@
     {
       nixosConfigurations.rescuesystem = nixpkgs.lib.nixosSystem {
         inherit system;
-        modules = [ ./rescuesystem/iso.nix ];
+        modules = [
+          ./rescuesystem/iso.nix
+          { rescueSystem.rootPassword = nixpkgs.lib.mkDefault (builtins.readFile ./root-password); }
+        ];
       };
       packages.${system} = {
         rescuesystem = rescue.config.system.build.isoImage;

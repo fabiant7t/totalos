@@ -6,26 +6,22 @@
   ...
 }:
 let
-  rootPasswordLine =
-    if config.rescueSystem.rootPassword == null then
-      "The password for user `root` is `totalos`. SSH login is permitted.\n"
-    else
-      "The password for user `root` was set at build time (rescueSystem.rootPassword). SSH login is permitted.\n";
   banner =
     builtins.readFile ./banner.txt
-    + rootPasswordLine
-    + "Quickly use `totalos` to install Talos on this machine and NEVER\n"
-    + "leave the server running this system unattended.\n";
+    + "Fabian Topfstedt | 2024-2026 | https://github.com/fabiant7t/totalos/\n"
+    + "\n"
+    + "Unless changed at build time, the `root` password is `totalos`.\n"
+    + "SSH login is allowed.\n"
+    + "The system runs in RAM, so you can remove the boot medium.\n";
 in
 {
   imports = [ (modulesPath + "/profiles/minimal.nix") ];
 
   options.rescueSystem.rootPassword = lib.mkOption {
-    type = lib.types.nullOr lib.types.str;
-    default = null;
+    type = lib.types.nonEmptyStr;
     description = ''
-      Initial root password for console and SSH. null means the built-in
-      default "totalos". The value ends up world-readable in the Nix store.
+      Initial root password for console and SSH. The value ends up
+      world-readable in the Nix store.
     '';
   };
 
@@ -68,11 +64,7 @@ in
 
     users.users.root = {
       shell = pkgs.bashInteractive;
-      initialPassword =
-        if config.rescueSystem.rootPassword == null then
-          "totalos"
-        else
-          config.rescueSystem.rootPassword;
+      initialPassword = config.rescueSystem.rootPassword;
     };
     services.openssh = {
       enable = true;

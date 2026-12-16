@@ -10,6 +10,3 @@ oooooooooo
  888  88o  888                 888 888         888   888 888         
 o888o  88o8  88oooo888 88oooooo88    88ooo888   888o88 8o  88oooo888 
                                                                      
-
-Fabian Topfstedt | 2024-2026 | https://github.com/fabiant7t/totalos/
-

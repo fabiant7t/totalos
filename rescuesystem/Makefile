@@ -1,5 +1,10 @@
 .DEFAULT_GOAL := image
 
+ROOT_PASSWORD ?= totalos
+# Freeze the literal value before Make expands dollar signs in the environment.
+override ROOT_PASSWORD := $(value ROOT_PASSWORD)
+export ROOT_PASSWORD
+
 # Resolve paths from this file, including when invoked with make -f.
 RESCUESYSTEMDIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 IMAGE := $(RESCUESYSTEMDIR)/dist/rescuesystem.iso
@@ -19,6 +24,7 @@ image:
 	for file in banner.txt live-system.nix iso.nix; do \
 		cp -- "$(RESCUESYSTEMDIR)/$$file" "$$work/source/rescuesystem/$$file"; \
 	done; \
+	printf '%s' "$$ROOT_PASSWORD" > "$$work/source/root-password"; \
 	nix build "path:$$work/source#rescuesystem" --out-link "$$work/result"; \
 	test -s "$$work/result/iso/rescuesystem.iso"; \
 	mkdir -p "$(dir $(IMAGE))"; \
