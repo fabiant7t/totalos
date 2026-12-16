@@ -56,6 +56,10 @@
         path = "/run/ssh/ssh_host_ed25519_key";
         type = "ed25519";
       }
+      {
+        path = "/run/ssh/ssh_host_mldsa44-ed25519_key";
+        type = "mldsa44-ed25519";
+      }
     ];
   };
   systemd.services.sshd.unitConfig.StartLimitIntervalSec = 0;
