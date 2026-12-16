@@ -43,20 +43,23 @@ console, log in and find the assigned address with `ip -4 addr`.
 Default credentials:
 
 - User: `root`
-- Password: `totalos`, unless a build sets `rescueSystem.rootPassword`
+- Password: `totalos`, unless [`rescueSystem.rootPassword`](#configuration) is set
 - SSH port: `22`
 
 ```sh
 ssh root@<server-ip>
 ```
 
-**Use an isolated or trusted network.** Root password authentication is enabled
-and the default password is public. Run `passwd` after login to change it for the
-current session. Two host keys are generated under `/run/ssh`: Ed25519 and the
-ML-DSA-44 Ed25519 hybrid (`ssh-mldsa44-ed25519`). Both are regenerated on every
-reboot, so verify a changed key before updating known_hosts. Clients need
-OpenSSH 10.6 or newer to use the hybrid key. Older clients and the totalos Go
-SSH client fall back to Ed25519.
+**Use an isolated or trusted network.** Root password authentication is enabled.
+The default password `totalos` is public unless
+[`rescueSystem.rootPassword`](#configuration) is set. The console banner shows
+that default, or says a custom password was set at build time. Run `passwd`
+after login to change it for the current session. Two host keys are generated
+under `/run/ssh`: Ed25519 and the ML-DSA-44 Ed25519 hybrid
+(`ssh-mldsa44-ed25519`). Both are regenerated on every reboot, so verify a
+changed key before updating known_hosts. Clients need OpenSSH 10.6 or newer to
+use the hybrid key. Older clients and the totalos Go SSH client fall back to
+Ed25519.
 
 ## Use with TotalOS
 
@@ -67,6 +70,8 @@ For example, after building the CLI in the repository root:
 ./totalos --ip <server-ip> --user root --password 'totalos'
 ```
 
+`'totalos'` is the default password. When
+[`rescueSystem.rootPassword`](#configuration) is set, pass that value instead.
 Use the current password if you changed it. See the [main README](../README.md)
 for image selection, configuration, networking, reporting, and reboot options.
 
@@ -97,7 +102,7 @@ to the selected disk. Verify the target server before running it.
 | `flake.lock` | Pins the nixpkgs revision used for builds. |
 | `iso.nix` | Configures boot, compression, the RAM-backed root, and copying to RAM. |
 | `live-system.nix` | Configures packages, networking, console, SSH, and root password. |
-| `banner.txt` | Supplies the console login banner. |
+| `banner.txt` | ASCII art and footer for the console banner. |
 | `Makefile` | Builds, copies, checksums, updates, and removes the ISO. |
 
 Change networking in `live-system.nix` before building if the standard defaults
@@ -112,5 +117,7 @@ rescue.nixosConfigurations.rescuesystem.extendModules {
 }
 ```
 
-That value ends up world-readable in the Nix store. The root tmpfs ceiling is
-controlled by the `rescueSystem.rootTmpfsSize` option defined in `iso.nix`.
+That value ends up world-readable in the Nix store. The console banner prints
+the default password, or, when this option is set, says a custom password was
+set at build time and does not print it. The root tmpfs ceiling is controlled
+by the `rescueSystem.rootTmpfsSize` option defined in `iso.nix`.
