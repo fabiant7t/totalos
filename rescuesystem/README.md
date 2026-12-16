@@ -49,9 +49,11 @@ ssh root@<server-ip>
 
 **Use an isolated or trusted network.** Root password authentication is enabled
 and the default password is public. Run `passwd` after login to change it for the
-current session. The SSH host key is generated under `/run/ssh` and is not
-persistent across reboots; verify a changed key before updating a client's
-known-hosts entry.
+current session. Two host keys are generated under `/run/ssh`: Ed25519 and the
+ML-DSA-44 Ed25519 hybrid (`ssh-mldsa44-ed25519`). Both are regenerated on every
+reboot, so verify a changed key before updating known_hosts. Clients need
+OpenSSH 10.6 or newer to use the hybrid key. Older clients and the totalos Go
+SSH client fall back to Ed25519.
 
 ## Use with TotalOS
 
