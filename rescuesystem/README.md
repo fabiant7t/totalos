@@ -43,7 +43,7 @@ console, log in and find the assigned address with `ip -4 addr`.
 Default credentials:
 
 - User: `root`
-- Password: `totalos`
+- Password: `totalos`, unless a build sets `rescueSystem.rootPassword`
 - SSH port: `22`
 
 ```sh
@@ -96,10 +96,21 @@ to the selected disk. Verify the target server before running it.
 | `flake.nix` | Defines the x86-64 NixOS configuration and ISO package. |
 | `flake.lock` | Pins the nixpkgs revision used for builds. |
 | `iso.nix` | Configures boot, compression, the RAM-backed root, and copying to RAM. |
-| `live-system.nix` | Configures packages, networking, console, and SSH access. |
+| `live-system.nix` | Configures packages, networking, console, SSH, and root password. |
 | `banner.txt` | Supplies the console login banner. |
 | `Makefile` | Builds, copies, checksums, updates, and removes the ISO. |
 
-Change credentials or networking in `live-system.nix` before building if the
-standard defaults do not fit your environment. The root tmpfs ceiling is
+Change networking in `live-system.nix` before building if the standard defaults
+do not fit your environment. The initial root password for console and SSH is
+`rescueSystem.rootPassword`, declared in `live-system.nix`. Leave it unset for
+the built-in default `totalos`. A consuming flake can set it by extending the
+rescue configuration (`rescue` is this flake used as an input):
+
+```nix
+rescue.nixosConfigurations.rescuesystem.extendModules {
+  modules = [ { rescueSystem.rootPassword = "change-me"; } ];
+}
+```
+
+That value ends up world-readable in the Nix store. The root tmpfs ceiling is
 controlled by the `rescueSystem.rootTmpfsSize` option defined in `iso.nix`.
