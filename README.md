@@ -33,7 +33,7 @@ Remote rescue system must provide:
 
 Local build environment:
 
-- Go toolchain matching `go.mod` (`go1.24.2` toolchain)
+- Go toolchain; the required version is the `go` directive in `go.mod`
 
 **Build**
 
