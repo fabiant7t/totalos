@@ -11,7 +11,7 @@
 - Writes a Talos raw image to the selected system disk.
 - Optionally injects `talos.config=<url>` into `grub.cfg`.
 - Optionally injects `ip=<...>` static network config into `grub.cfg`.
-- Selects a storage disk (largest non-system disk) for reporting.
+- Selects a separate storage disk for reporting.
 - Prints a JSON report and optionally POSTs it to a webhook.
 - Optionally reboots the server.
 
@@ -22,12 +22,12 @@
 
 **Disk Selection Rules**
 
-- By default, `totalos` installs on the disk with the alphabetically lowest serial number.
-- Use `--system-disk <serial>` to pin the installation target. The serial must match exactly one eligible disk, including case. USB disks are excluded from both automatic and pinned selection unless `--allow-usb-system-disk` is set.
-- An empty serial, no eligible match, or multiple eligible matches aborts the installation before stopping software RAID, wiping signatures, or writing the image. There is no fallback to automatic selection.
-- `totalos` also requires a separate storage disk for reporting. It selects the largest remaining disk, excluding USB disks unless `--allow-usb-storage-disk` is set. If none is eligible, installation stops before any disks are modified.
+- `totalos` selects the system disk first. It installs on the disk with the alphabetically lowest serial number unless you specify `--system-disk <serial>`.
+- A separate storage disk is required for reporting. By default, `totalos` selects the largest remaining disk. Use `--storage-disk <serial>` to choose another. This does not change which disk is selected for installation.
+- USB disks are excluded from both automatic and pinned selection unless you set `--allow-usb-system-disk` or `--allow-usb-storage-disk` for the corresponding role.
+- Each supplied serial must be nonempty and match exactly one eligible disk, including case. If either disk cannot be selected, installation stops before stopping software RAID, wiping signatures, or writing the image. There is no fallback to automatic selection.
 
-**Pinning the system disk does not restrict which disks are wiped.** `totalos` still wipes filesystem signatures on all NVMe and SATA disks, including disks other than the installation target.
+**Pinning either disk does not restrict which disks are wiped.** `totalos` still wipes filesystem signatures on all NVMe and SATA disks, including disks other than the installation target.
 
 **Requirements**
 Remote rescue system must provide:
@@ -70,6 +70,7 @@ go build -o totalos ./cmd/totalos
 - `--webhook` URL to receive JSON report via HTTP POST (optional)
 - `--static` set static initial network configuration (adds `ip=...` kernel option)
 - `--system-disk <serial>` install on the disk with this exact, case-sensitive serial (optional)
+- `--storage-disk <serial>` report the non-system disk with this exact, case-sensitive serial as storage (optional)
 - `--allow-usb-system-disk` allow USB disks in system disk selection (default `false`)
 - `--allow-usb-storage-disk` allow USB disks in storage disk selection (default `false`)
 - `--reboot` reboot server after install

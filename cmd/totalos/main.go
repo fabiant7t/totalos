@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -41,8 +40,23 @@ type CallArgs struct {
 	SetStaticInitialNetworkConfiguration bool
 	Reboot                               bool
 	SystemDiskSerial                     string
+	StorageDiskSerial                    string
 	AllowUSBSystemDisk                   bool
 	AllowUSBStorageDisk                  bool
+}
+
+func diskSerialFlag(name, usage string) *string {
+	var serial string
+	flag.Func(name, usage+" (USB requires --allow-usb-"+name+")\n"+
+		"an empty serial, no eligible match, or multiple matches aborts installation before wiping\n"+
+		"does not restrict which disks are wiped", func(value string) error {
+		if value == "" {
+			return fmt.Errorf("--%s serial must not be empty", name)
+		}
+		serial = value
+		return nil
+	})
+	return &serial
 }
 
 func NewCallArgs() *CallArgs {
@@ -63,16 +77,8 @@ func NewCallArgs() *CallArgs {
 	versionFlag := flag.Bool("version", false, "prints the version")
 	setStaticInitialNetworkConfigurationFlag := flag.Bool("static", false, "set kernel parameter for static initial network configuration")
 	rebootFlag := flag.Bool("reboot", false, "reboot the server")
-	var systemDiskSerial string
-	flag.Func("system-disk", "install on the disk with this exact, case-sensitive `serial` (USB requires --allow-usb-system-disk)\n"+
-		"an empty serial, no eligible match, or multiple matches aborts installation before wiping\n"+
-		"does not restrict which disks are wiped", func(value string) error {
-		if value == "" {
-			return errors.New("--system-disk serial must not be empty")
-		}
-		systemDiskSerial = value
-		return nil
-	})
+	systemDiskSerial := diskSerialFlag("system-disk", "install on the disk with this exact, case-sensitive `serial`")
+	storageDiskSerial := diskSerialFlag("storage-disk", "report the non-system disk with this exact, case-sensitive `serial` as storage")
 	allowUSBSystemDiskFlag := flag.Bool("allow-usb-system-disk", false, "allow USB disks in system disk selection")
 	allowUSBStorageDiskFlag := flag.Bool("allow-usb-storage-disk", false, "allow USB disks in storage disk selection")
 
@@ -104,7 +110,8 @@ func NewCallArgs() *CallArgs {
 		Config:                               *config,
 		SetStaticInitialNetworkConfiguration: *setStaticInitialNetworkConfigurationFlag,
 		Reboot:                               *rebootFlag,
-		SystemDiskSerial:                     systemDiskSerial,
+		SystemDiskSerial:                     *systemDiskSerial,
+		StorageDiskSerial:                    *storageDiskSerial,
 		AllowUSBSystemDisk:                   *allowUSBSystemDiskFlag,
 		AllowUSBStorageDisk:                  *allowUSBStorageDiskFlag,
 	}
@@ -119,7 +126,10 @@ func installImage(srv remotecommand.Machine, cb ssh.HostKeyCallback, disks []ser
 	if err != nil {
 		return err
 	}
-	storageDisk, err := disk.SelectStorageDisk(disks, systemDisk, &disk.Preference{AllowUSB: args.AllowUSBStorageDisk})
+	storageDisk, err := disk.SelectStorageDisk(disks, systemDisk, &disk.Preference{
+		AllowUSB:       args.AllowUSBStorageDisk,
+		RequiredSerial: args.StorageDiskSerial,
+	})
 	if err != nil {
 		return err
 	}

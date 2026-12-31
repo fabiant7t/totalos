@@ -2,12 +2,13 @@ package disk
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/fabiant7t/totalos/pkg/server"
 )
 
-// SelectStorageDisk finds and returns the biggest available disk which
-// is not the system disk.
+// SelectStorageDisk excludes the system disk and returns the unique eligible disk
+// with the required serial, or the largest eligible disk when none is required.
 func SelectStorageDisk(disks []server.Disk, systemDisk server.Disk, pref *Preference) (server.Disk, error) {
 	if pref == nil {
 		pref = &Preference{}
@@ -16,21 +17,30 @@ func SelectStorageDisk(disks []server.Disk, systemDisk server.Disk, pref *Prefer
 	var storageDisk server.Disk
 
 	for _, disk := range disks {
-		// Ignore system disk
-		if disk.Name == systemDisk.Name {
+		if disk.Name == systemDisk.Name || disk.Size <= 0 {
 			continue
 		}
 		// Skip USB devices unless explicitly allowed.
 		if disk.Transport == "usb" && !pref.AllowUSB {
 			continue
 		}
-		// Take the biggest available disk
-		if disk.Size > storageDisk.Size {
-			storageDisk = disk
+		if pref.RequiredSerial != "" {
+			if disk.Serial != pref.RequiredSerial {
+				continue
+			}
+			if storageDisk.Size > 0 {
+				return server.Disk{}, fmt.Errorf("multiple eligible storage disks match serial %q", pref.RequiredSerial)
+			}
+		} else if disk.Size <= storageDisk.Size {
+			continue
 		}
+		storageDisk = disk
 	}
-	if storageDisk.Size == 0 {
-		return storageDisk, errors.New("cannot select storage disk")
+	if storageDisk.Size > 0 {
+		return storageDisk, nil
 	}
-	return storageDisk, nil
+	if pref.RequiredSerial != "" {
+		return server.Disk{}, fmt.Errorf("no eligible storage disk matches serial %q", pref.RequiredSerial)
+	}
+	return server.Disk{}, errors.New("cannot select storage disk")
 }
