@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -18,6 +19,7 @@ import (
 	"github.com/fabiant7t/totalos/pkg/image"
 	"github.com/fabiant7t/totalos/pkg/installation"
 	"github.com/fabiant7t/totalos/pkg/kernel"
+	"github.com/fabiant7t/totalos/pkg/remotecommand"
 	"github.com/fabiant7t/totalos/pkg/remotecommand/command"
 	"github.com/fabiant7t/totalos/pkg/server"
 	"golang.org/x/crypto/ssh"
@@ -38,6 +40,7 @@ type CallArgs struct {
 	Config                               string
 	SetStaticInitialNetworkConfiguration bool
 	Reboot                               bool
+	SystemDiskSerial                     string
 	AllowUSBSystemDisk                   bool
 	AllowUSBStorageDisk                  bool
 }
@@ -60,6 +63,16 @@ func NewCallArgs() *CallArgs {
 	versionFlag := flag.Bool("version", false, "prints the version")
 	setStaticInitialNetworkConfigurationFlag := flag.Bool("static", false, "set kernel parameter for static initial network configuration")
 	rebootFlag := flag.Bool("reboot", false, "reboot the server")
+	var systemDiskSerial string
+	flag.Func("system-disk", "install on the disk with this exact, case-sensitive `serial` (USB requires --allow-usb-system-disk)\n"+
+		"an empty serial, no eligible match, or multiple matches aborts installation before wiping\n"+
+		"does not restrict which disks are wiped", func(value string) error {
+		if value == "" {
+			return errors.New("--system-disk serial must not be empty")
+		}
+		systemDiskSerial = value
+		return nil
+	})
 	allowUSBSystemDiskFlag := flag.Bool("allow-usb-system-disk", false, "allow USB disks in system disk selection")
 	allowUSBStorageDiskFlag := flag.Bool("allow-usb-storage-disk", false, "allow USB disks in storage disk selection")
 
@@ -91,9 +104,35 @@ func NewCallArgs() *CallArgs {
 		Config:                               *config,
 		SetStaticInitialNetworkConfiguration: *setStaticInitialNetworkConfigurationFlag,
 		Reboot:                               *rebootFlag,
+		SystemDiskSerial:                     systemDiskSerial,
 		AllowUSBSystemDisk:                   *allowUSBSystemDiskFlag,
 		AllowUSBStorageDisk:                  *allowUSBStorageDiskFlag,
 	}
+}
+
+func installImage(srv remotecommand.Machine, cb ssh.HostKeyCallback, disks []server.Disk, args *CallArgs, inst *installation.Installation) error {
+	// Resolve both disks before stopping RAID or changing any disk contents.
+	systemDisk, err := disk.SelectSystemDisk(disks, &disk.Preference{
+		AllowUSB:       args.AllowUSBSystemDisk,
+		RequiredSerial: args.SystemDiskSerial,
+	})
+	if err != nil {
+		return err
+	}
+	storageDisk, err := disk.SelectStorageDisk(disks, systemDisk, &disk.Preference{AllowUSB: args.AllowUSBStorageDisk})
+	if err != nil {
+		return err
+	}
+	inst.SystemDisk = systemDisk
+	inst.StorageDisk = storageDisk
+
+	if err := command.SoftwareRAIDNotExists(srv, cb); err != nil {
+		return err
+	}
+	if err := command.WipeFileSystemSignatures(srv, cb); err != nil {
+		return err
+	}
+	return command.InstallRawImage(srv, inst.Image, systemDisk.Device(), cb)
 }
 
 func main() {
@@ -117,13 +156,6 @@ func main() {
 		if err := srv.SetKeyFromFile(args.KeyPath); err != nil {
 			log.Fatal(err)
 		}
-	}
-	// Disk preferences
-	systemDiskPref := &disk.Preference{
-		AllowUSB: args.AllowUSBSystemDisk,
-	}
-	storageDiskPref := &disk.Preference{
-		AllowUSB: args.AllowUSBStorageDisk,
 	}
 
 	// Machine
@@ -279,20 +311,7 @@ func main() {
 		}
 		inst.Image = url
 	}
-	// Reset disks
-	if err := command.SoftwareRAIDNotExists(srv, cb); err != nil {
-		log.Fatal(err)
-	}
-	if err := command.WipeFileSystemSignatures(srv, cb); err != nil {
-		log.Fatal(err)
-	}
-	// Select system disk and write image data on it
-	systemDisk, err := disk.SelectSystemDisk(mach.Disks, systemDiskPref)
-	if err != nil {
-		log.Fatal(err)
-	}
-	inst.SystemDisk = systemDisk
-	if err := command.InstallRawImage(srv, inst.Image, inst.SystemDisk.Device(), cb); err != nil {
+	if err := installImage(srv, cb, mach.Disks, args, &inst); err != nil {
 		log.Fatal(err)
 	}
 	// If config is given, set it as talos.config option in grub.cfg
@@ -345,12 +364,6 @@ func main() {
 		}
 		inst.StaticInitialNetworkConfiguration = ipOptThatGotSet
 	}
-	// Select storage disk
-	storageDisk, err := disk.SelectStorageDisk(mach.Disks, systemDisk, storageDiskPref)
-	if err != nil {
-		log.Fatal(err)
-	}
-	inst.StorageDisk = storageDisk
 	// Create report and print it to stdout
 	report := installation.Report{
 		Installation: inst,

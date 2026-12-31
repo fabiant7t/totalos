@@ -8,7 +8,7 @@
 
 - Connects via SSH to a rescue-booted server.
 - Collects hardware and network details (CPU, memory, disks, NIC, DMI info, IPv4).
-- Picks a system disk deterministically (lowest serial, excluding USB by default) and writes a Talos raw image to it.
+- Writes a Talos raw image to the selected system disk.
 - Optionally injects `talos.config=<url>` into `grub.cfg`.
 - Optionally injects `ip=<...>` static network config into `grub.cfg`.
 - Selects a storage disk (largest non-system disk) for reporting.
@@ -22,8 +22,12 @@
 
 **Disk Selection Rules**
 
-- System disk: smallest serial (alphabetical), excluding USB disks unless `--allow-usb-system-disk` is set.
-- Storage disk: largest non-system disk, excluding USB disks unless `--allow-usb-storage-disk` is set.
+- By default, `totalos` installs on the disk with the alphabetically lowest serial number.
+- Use `--system-disk <serial>` to pin the installation target. The serial must match exactly one eligible disk, including case. USB disks are excluded from both automatic and pinned selection unless `--allow-usb-system-disk` is set.
+- An empty serial, no eligible match, or multiple eligible matches aborts the installation before stopping software RAID, wiping signatures, or writing the image. There is no fallback to automatic selection.
+- `totalos` also requires a separate storage disk for reporting. It selects the largest remaining disk, excluding USB disks unless `--allow-usb-storage-disk` is set. If none is eligible, installation stops before any disks are modified.
+
+**Pinning the system disk does not restrict which disks are wiped.** `totalos` still wipes filesystem signatures on all NVMe and SATA disks, including disks other than the installation target.
 
 **Requirements**
 Remote rescue system must provide:
@@ -65,6 +69,7 @@ go build -o totalos ./cmd/totalos
 - `--config` URL to Talos machine config (optional, injected as `talos.config=...`)
 - `--webhook` URL to receive JSON report via HTTP POST (optional)
 - `--static` set static initial network configuration (adds `ip=...` kernel option)
+- `--system-disk <serial>` install on the disk with this exact, case-sensitive serial (optional)
 - `--allow-usb-system-disk` allow USB disks in system disk selection (default `false`)
 - `--allow-usb-storage-disk` allow USB disks in storage disk selection (default `false`)
 - `--reboot` reboot server after install

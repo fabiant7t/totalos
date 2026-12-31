@@ -2,34 +2,43 @@ package disk
 
 import (
 	"errors"
-	"sort"
+	"fmt"
 
 	"github.com/fabiant7t/totalos/pkg/server"
 )
 
-// SelectSystemDisk takes all disks, sorts them by their serial
-// alphabetically and returns the first one. The result is
-// deterministic.
+// SelectSystemDisk returns the unique eligible disk with the required serial,
+// or the eligible disk with the lowest serial when none is required.
 func SelectSystemDisk(disks []server.Disk, pref *Preference) (server.Disk, error) {
 	if pref == nil {
 		pref = &Preference{}
 	}
 
-	var serials []string
-	disksBySerial := make(map[string]server.Disk, len(disks))
-
+	var selected server.Disk
+	found := false
 	for _, disk := range disks {
-		// Skip USB devices unless explicitly allowed.
 		if disk.Transport == "usb" && !pref.AllowUSB {
 			continue
 		}
-		serials = append(serials, disk.Serial)
-		disksBySerial[disk.Serial] = disk
+		if pref.RequiredSerial != "" {
+			if disk.Serial != pref.RequiredSerial {
+				continue
+			}
+			if found {
+				return server.Disk{}, fmt.Errorf("multiple eligible system disks match serial %q", pref.RequiredSerial)
+			}
+		} else if found && disk.Serial > selected.Serial {
+			// As before, the last disk wins ties in automatic selection.
+			continue
+		}
+		selected = disk
+		found = true
 	}
-	sort.Strings(serials)
-
-	if len(serials) > 0 {
-		return disksBySerial[serials[0]], nil
+	if found {
+		return selected, nil
+	}
+	if pref.RequiredSerial != "" {
+		return server.Disk{}, fmt.Errorf("no eligible system disk matches serial %q", pref.RequiredSerial)
 	}
 	return server.Disk{}, errors.New("cannot select system disk")
 }
